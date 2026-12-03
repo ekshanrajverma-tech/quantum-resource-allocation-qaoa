@@ -1,0 +1,10 @@
+instances 50
+wall_s 10.1
+qaoa_matches_optimum 50
+greedy_misses 50
+local_misses 45
+orders_misses 0
+qaoa_optimal_and_beats_greedy 50
+qaoa_optimal_and_beats_local 45
+qaoa_optimal_and_beats_orders 0
+qaoa_misses 0

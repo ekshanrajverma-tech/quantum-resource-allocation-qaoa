@@ -1,0 +1,5 @@
+instance,tasks,servers,qubits,slack_qubits,penalty,qaoa_reps,optimal_cost,greedy_cost,qaoa_cost,greedy_ratio,qaoa_ratio,qaoa_feasible,mode_feasible,mode_cost,mode_probability,optimal_probability,feasible_probability,qaoa_seconds,brute_seconds,evaluations,hamiltonian_terms,cnots
+co_located,2,2,12,8,21.0,1,2.0,2.0,2.0,1.0,1.0,True,True,10.0,0.0014605376485442253,0.046675903043688655,0.37535926704198114,0.086,0.000021,180,28,48
+full_rack,3,2,14,8,30.0,1,3.0,3.0,3.0,1.0,1.0,True,True,3.0,0.00039451783660310265,0.007756126995174862,0.17739865779829786,0.219,0.000020,240,41,74
+hot_path,3,2,14,8,29.0,2,4.0,4.0,4.0,1.0,1.0,True,True,4.0,0.00025491484547514033,0.028579619731558016,0.11269197550718284,0.579,0.000018,400,51,148
+blocked_hot_pair,3,2,14,8,39.0,2,7.0,11.0,7.0,1.5714285714285714,1.0,True,True,7.0,0.0002892439973858984,0.02504617245411672,0.0498697942189333,0.574,0.000016,400,51,148

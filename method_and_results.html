@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data-Center Placement with QAOA: Cost Model, Method, and Results</title>
+<style>
+  @page { size: Letter; margin: 15mm 20mm; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    color: #1a1a1a;
+    margin: 0;
+  }
+  h1 { font-size: 19pt; margin: 0 0 4pt 0; line-height: 1.2; }
+  .byline { color: #555; font-size: 10pt; margin: 0 0 10pt 0; }
+  .lead { margin: 0 0 6pt 0; }
+  h2 {
+    font-size: 13pt;
+    margin: 16pt 0 6pt 0;
+    padding-bottom: 3pt;
+    border-bottom: 1px solid #c8c8c8;
+    break-after: avoid;
+  }
+  h3 { font-size: 10.5pt; margin: 10pt 0 3pt 0; break-after: avoid; }
+  p { margin: 0 0 6pt 0; }
+  ul, ol { margin: 0 0 6pt 0; padding-left: 18pt; }
+  li { margin-bottom: 3pt; }
+  math { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math; font-size: 12pt; }
+  math[display="block"] { margin: 8pt 0 10pt 0; }
+  .v { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; font-size: 1.1em; }
+  .v .v, .v .m, sup .v, sup .m, sub .v { font-size: 1em; }
+  .m { font-family: "STIX Two Text", "Times New Roman", serif; font-size: 1.1em; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 9.5pt; background: #f1f1f1; padding: 0 3pt; border-radius: 2pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt 0; break-inside: avoid; }
+  th, td { border-bottom: 1px solid #d5d5d5; padding: 5pt 8pt; text-align: left; }
+  th { border-bottom: 1.5px solid #333; font-size: 9.5pt; }
+  td.n, th.n { text-align: right; }
+  tr.hit td { background: #eef4ec; font-weight: 600; }
+  table.inst { margin: 8pt 0 10pt 0; border: 1px solid #cfcfcf; }
+  table.inst td { vertical-align: top; padding: 3.5pt 8pt; border-bottom: 1px solid #e4e4e4; }
+  table.inst tr:last-child td { border-bottom: none; }
+  table.inst td:first-child { width: 21%; color: #444; font-weight: 600; white-space: nowrap; }
+  table.inst tr.name td { background: #efefef; color: #1a1a1a; font-weight: 700; border-bottom: 1px solid #cfcfcf; }
+  table.inst.hit tr.name td { background: #dfeadb; }
+  .claim { border-left: 3px solid #333; padding: 6pt 10pt; margin: 8pt 0 0 0; background: #f6f6f6; break-inside: avoid; }
+  .keep { break-inside: avoid; }
+  .pair { display: flex; gap: 28pt; align-items: flex-start; break-inside: avoid; }
+  .pair table:first-child { flex: 2; }
+  .pair table:last-child { flex: 3; }
+</style>
+</head>
+<body>
+
+<h1>Data-Center Placement with QAOA: Cost Model, Method, and Results</h1>
+<p class="byline">Ekshan Raj Verma, Sahil Shroff, Arvind Balajee Anantha Krishnan</p>
+<p class="lead">The running example is <code>blocked_hot_pair</code>, the instance where the solvers disagree.</p>
+
+<h2>1. Cost model</h2>
+<p><span class="v">x<sub>ij</sub></span> <span class="m">= 1</span> when service <span class="v">i</span> runs on rack <span class="v">j</span>. The cost is power, plus migration, plus the traffic weight of every link that is split across racks:</p>
+
+<math display="block">
+  <mi>C</mi><mrow><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
+  <munder><mo>∑</mo><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></munder>
+  <msub><mi>p</mi><mi>j</mi></msub><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub>
+  <mo>+</mo>
+  <munder><mo>∑</mo><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></munder>
+  <msub><mi>g</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub>
+  <mo>+</mo>
+  <munder><mo>∑</mo><mrow><mo>(</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>)</mo></mrow></munder>
+  <msub><mi>t</mi><mrow><mi>a</mi><mi>b</mi></mrow></msub>
+  <mrow>
+    <mo>(</mo>
+    <mn>1</mn><mo>−</mo>
+    <munder><mo>∑</mo><mi>j</mi></munder>
+    <msub><mi>x</mi><mrow><mi>a</mi><mi>j</mi></mrow></msub><msub><mi>x</mi><mrow><mi>b</mi><mi>j</mi></mrow></msub>
+    <mo>)</mo>
+  </mrow>
+</math>
+
+<p>Here <span class="v">p<sub>j</sub></span> is the power price of rack <span class="v">j</span>, <span class="v">g<sub>ij</sub></span> is the migration cost of service <span class="v">i</span> on rack <span class="v">j</span>, and <span class="v">t<sub>ab</sub></span> is the weight of the link between services <span class="v">a</span> and <span class="v">b</span>.</p>
+
+<h3>The example instance</h3>
+<div class="pair">
+<table>
+  <tr><th>Service</th><th class="n">CPU</th><th class="n">Memory</th></tr>
+  <tr><td>Batch (b)</td><td class="n">2</td><td class="n">2</td></tr>
+  <tr><td>Web (w)</td><td class="n">2</td><td class="n">1</td></tr>
+  <tr><td>Cache (c)</td><td class="n">1</td><td class="n">2</td></tr>
+</table>
+<table>
+  <tr><th>Rack</th><th class="n">Power price</th><th class="n">CPU capacity</th><th class="n">Memory capacity</th></tr>
+  <tr><td>A</td><td class="n">1</td><td class="n">3</td><td class="n">3</td></tr>
+  <tr><td>B</td><td class="n">5</td><td class="n">3</td><td class="n">3</td></tr>
+</table>
+</div>
+<p>The Web–Cache link costs 10 if the two are split. There is no migration cost. The cost becomes:</p>
+
+<math display="block">
+  <mi>C</mi><mrow><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mo>=</mo>
+  <mn>1</mn>
+  <mrow><mo>(</mo>
+    <msub><mi>x</mi><mrow><mi>b</mi><mi>A</mi></mrow></msub><mo>+</mo>
+    <msub><mi>x</mi><mrow><mi>w</mi><mi>A</mi></mrow></msub><mo>+</mo>
+    <msub><mi>x</mi><mrow><mi>c</mi><mi>A</mi></mrow></msub>
+  <mo>)</mo></mrow>
+  <mo>+</mo>
+  <mn>5</mn>
+  <mrow><mo>(</mo>
+    <msub><mi>x</mi><mrow><mi>b</mi><mi>B</mi></mrow></msub><mo>+</mo>
+    <msub><mi>x</mi><mrow><mi>w</mi><mi>B</mi></mrow></msub><mo>+</mo>
+    <msub><mi>x</mi><mrow><mi>c</mi><mi>B</mi></mrow></msub>
+  <mo>)</mo></mrow>
+  <mo>+</mo>
+  <mn>10</mn>
+  <mrow><mo>(</mo>
+    <mn>1</mn><mo>−</mo>
+    <msub><mi>x</mi><mrow><mi>w</mi><mi>A</mi></mrow></msub><msub><mi>x</mi><mrow><mi>c</mi><mi>A</mi></mrow></msub>
+    <mo>−</mo>
+    <msub><mi>x</mi><mrow><mi>w</mi><mi>B</mi></mrow></msub><msub><mi>x</mi><mrow><mi>c</mi><mi>B</mi></mrow></msub>
+  <mo>)</mo></mrow>
+</math>
+
+<p>The constraints are: one rack per service, CPU load at most 3 on each rack, and memory load at most 3 on each rack.</p>
+
+<h2>2. Penalty terms</h2>
+<p>Each constraint becomes a squared term that is 0 when the rule holds and positive when it is broken.</p>
+
+<div class="keep">
+<h3>Assignment, for each service <span class="v">i</span></h3>
+<math display="block">
+  <mi>P</mi>
+  <msup>
+    <mrow><mo>(</mo>
+      <msub><mi>x</mi><mrow><mi>i</mi><mi>A</mi></mrow></msub><mo>+</mo>
+      <msub><mi>x</mi><mrow><mi>i</mi><mi>B</mi></mrow></msub><mo>−</mo><mn>1</mn>
+    <mo>)</mo></mrow>
+    <mn>2</mn>
+  </msup>
+</math>
+<p>This is 0 when the service is on exactly one rack, and <span class="v">P</span> when it is on both or neither.</p>
+</div>
+
+<div class="keep">
+<h3>Capacity, for each rack <span class="v">j</span> and each resource</h3>
+<p>The unused capacity is a slack written with two bits, <span class="v">s</span> <span class="m">=</span> <span class="v">s</span><sub>0</sub> <span class="m">+ 2</span><span class="v">s</span><sub>1</sub>, so it can take the values 0 to 3. For CPU, with demands <span class="v">c<sub>i</sub></span>:</p>
+<math display="block">
+  <mi>P</mi>
+  <msup>
+    <mrow><mo>(</mo>
+      <munder><mo>∑</mo><mi>i</mi></munder>
+      <msub><mi>c</mi><mi>i</mi></msub><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub>
+      <mo>+</mo><msub><mi>s</mi><mn>0</mn></msub>
+      <mo>+</mo><mn>2</mn><msub><mi>s</mi><mn>1</mn></msub>
+      <mo>−</mo><mn>3</mn>
+    <mo>)</mo></mrow>
+    <mn>2</mn>
+  </msup>
+</math>
+<p>If a rack is overloaded, no slack value can cancel the excess, so the penalty stays positive. Memory uses the same form with the memory demands.</p>
+</div>
+
+<h3>Penalty weight</h3>
+<p><span class="v">P</span> is set to 1 plus the full range of the cost, so breaking a rule always costs more than any saving in <span class="v">C</span>. That gives <span class="v">P</span> = 21, 30, 29 and 39 for the four instances in Section 5.</p>
+
+<h3>The QUBO</h3>
+<p>The QUBO is <span class="v">Q</span>(<span class="v">z</span>) = <span class="v">C</span>(<span class="v">x</span>) + all penalties, where <span class="v">z</span> is every bit. There are 6 placement bits and 8 slack bits, so 14 qubits (12 for <code>co_located</code>, which has two services).</p>
+
+<h2>3. Hamiltonian</h2>
+<p>Each bit is replaced by a Pauli-Z operator on its qubit:</p>
+<math display="block">
+  <msub><mi>z</mi><mi>q</mi></msub><mo>=</mo>
+  <mfrac>
+    <mrow><mn>1</mn><mo>−</mo><msub><mi>Z</mi><mi>q</mi></msub></mrow>
+    <mn>2</mn>
+  </mfrac>
+</math>
+<p>For example, the Web–Cache term on Rack A becomes:</p>
+<math display="block">
+  <mo>−</mo><mn>10</mn>
+  <msub><mi>x</mi><mrow><mi>w</mi><mi>A</mi></mrow></msub><msub><mi>x</mi><mrow><mi>c</mi><mi>A</mi></mrow></msub>
+  <mo>=</mo>
+  <mrow><mo>−</mo><mn>2.5</mn></mrow>
+  <mrow><mo>(</mo>
+    <mi>I</mi><mo>−</mo>
+    <msub><mi>Z</mi><mrow><mi>w</mi><mi>A</mi></mrow></msub><mo>−</mo>
+    <msub><mi>Z</mi><mrow><mi>c</mi><mi>A</mi></mrow></msub><mo>+</mo>
+    <msub><mi>Z</mi><mrow><mi>w</mi><mi>A</mi></mrow></msub><msub><mi>Z</mi><mrow><mi>c</mi><mi>A</mi></mrow></msub>
+  <mo>)</mo></mrow>
+</math>
+<p>Doing this for every term of the QUBO gives:</p>
+<math display="block">
+  <mi>H</mi><mo>=</mo>
+  <munder><mo>∑</mo><mi>q</mi></munder>
+  <msub><mi>h</mi><mi>q</mi></msub><msub><mi>Z</mi><mi>q</mi></msub>
+  <mo>+</mo>
+  <munder><mo>∑</mo><mrow><mi>q</mi><mo>&lt;</mo><mi>r</mi></mrow></munder>
+  <msub><mi>J</mi><mrow><mi>q</mi><mi>r</mi></mrow></msub><msub><mi>Z</mi><mi>q</mi></msub><msub><mi>Z</mi><mi>r</mi></msub>
+  <mo>+</mo><mtext>const</mtext>
+</math>
+<p><span class="v">H</span> is diagonal, and its energy for a bitstring equals the QUBO value of that bitstring. For <code>blocked_hot_pair</code> it has 51 Pauli terms.</p>
+
+<h2>4. How it was solved</h2>
+<ol>
+  <li>Start in the equal superposition <span class="m">|+⟩<sup>⊗14</sup></span>, where every bitstring is equally likely.</li>
+  <li>Apply <span class="v">p</span> layers. Each layer is the cost phase <span class="v">e</span><sup><span class="m">−</span><span class="v">iγH</span></sup> followed by the mixer <span class="v">e</span><sup><span class="m">−</span><span class="v">iβ</span><span class="m"> ∑ </span><span class="v">X<sub>q</sub></span></sup>. Depth is <span class="v">p</span> = 1 for the first two instances and <span class="v">p</span> = 2 for the last two.</li>
+  <li>COBYLA tunes the angles <span class="v">γ</span> and <span class="v">β</span> to minimise the expected energy <span class="m">⟨</span><span class="v">H</span><span class="m">⟩</span>, with 3 to 4 restarts.</li>
+  <li>Measure 4096 to 8192 shots, drop the slack bits, discard placements that break a constraint, and keep the cheapest feasible one by <span class="v">C</span>(<span class="v">x</span>).</li>
+</ol>
+<p>Everything ran on a noiseless simulator. Greedy and exhaustive search use the same <span class="v">C</span>(<span class="v">x</span>) and the same constraints.</p>
+
+<h2>5. Results</h2>
+<h3>The four instances</h3>
+<p>Every instance has two racks, A and B, and a few services to place on them. The cost of a placement is worked out the same way each time:</p>
+<ul>
+  <li>Each service pays the price of the rack it is placed on.</li>
+  <li>If two linked services end up on different racks, the link cost is added. If they share a rack, it is not.</li>
+  <li>If a service is placed away from the rack that stores its data, a migration cost is added. Only <code>hot_path</code> has one.</li>
+</ul>
+<p>A rack can hold a group of services only if their total CPU and their total memory both fit within the rack's size.</p>
+
+<table class="inst">
+  <tr class="name"><td colspan="2">co_located: the easy case</td></tr>
+  <tr><td>Services</td><td>API and Cache. Each needs 1 CPU and 1 memory.</td></tr>
+  <tr><td>Racks</td><td>A charges 1 per service. B charges 5 per service. Each rack has 2 CPU and 2 memory.</td></tr>
+  <tr><td>Link</td><td>API and Cache are linked. Putting them on different racks adds 4.</td></tr>
+  <tr><td>Best placement</td><td>API and Cache both on A. Cost: 1 + 1 = 2.</td></tr>
+  <tr><td>Why it is included</td><td>Both services fit on the cheap rack, so every solver should get it right.</td></tr>
+</table>
+
+<table class="inst">
+  <tr class="name"><td colspan="2">full_rack: the cheap rack is filled exactly</td></tr>
+  <tr><td>Services</td><td>Web, Cache and Queue. Each needs 1 CPU and 1 memory.</td></tr>
+  <tr><td>Racks</td><td>A charges 1 per service. B charges 6 per service. Each rack has 3 CPU and 3 memory.</td></tr>
+  <tr><td>Links</td><td>Web is linked to Cache, and Cache is linked to Queue. Splitting either pair adds 2.</td></tr>
+  <tr><td>Best placement</td><td>All three on A. Cost: 1 + 1 + 1 = 3.</td></tr>
+  <tr><td>Why it is included</td><td>The three services use all of rack A, with no room to spare.</td></tr>
+</table>
+
+<table class="inst">
+  <tr class="name"><td colspan="2">hot_path: a link and a migration cost together</td></tr>
+  <tr><td>Services</td><td>Analytics needs 2 CPU and 2 memory. Web needs 2 CPU and 2 memory. Cache needs 1 CPU and 1 memory.</td></tr>
+  <tr><td>Racks</td><td>A charges 1 per service. B charges 2 per service. Each rack has 3 CPU and 3 memory.</td></tr>
+  <tr><td>Link</td><td>Web and Cache are linked. Putting them on different racks adds 8.</td></tr>
+  <tr><td>Data</td><td>The Analytics data is stored on B. Placing Analytics on A adds a migration cost of 3.</td></tr>
+  <tr><td>Best placement</td><td>Web and Cache on A, Analytics on B. Cost: 1 + 1 + 2 = 4.</td></tr>
+  <tr><td>Why it is included</td><td>The solver has to keep the linked pair together and also leave Analytics next to its data.</td></tr>
+</table>
+
+<table class="inst hit">
+  <tr class="name"><td colspan="2">blocked_hot_pair: the trap for greedy</td></tr>
+  <tr><td>Services</td><td>Batch needs 2 CPU and 2 memory. Web needs 2 CPU and 1 memory. Cache needs 1 CPU and 2 memory.</td></tr>
+  <tr><td>Racks</td><td>A charges 1 per service. B charges 5 per service. Each rack has 3 CPU and 3 memory.</td></tr>
+  <tr><td>Link</td><td>Web and Cache are linked. Putting them on different racks adds 10.</td></tr>
+  <tr><td>Best placement</td><td>Web and Cache on A, Batch on B. Cost: 1 + 1 + 5 = 7.</td></tr>
+  <tr><td>Why it is included</td><td>Batch is the largest service. If it takes the cheap rack first, Web and Cache no longer fit there together and both end up on the expensive rack.</td></tr>
+</table>
+
+<h3>Costs found by each solver</h3>
+<p>Costs are placement costs; lower is better. The ratio is QAOA cost divided by the optimum, so 1.00 is optimal.</p>
+<table>
+  <tr><th>Instance</th><th class="n">Qubits</th><th class="n">Optimum</th><th class="n">Greedy</th><th class="n">QAOA</th><th class="n">QAOA ratio</th></tr>
+  <tr><td>co_located</td><td class="n">12</td><td class="n">2</td><td class="n">2</td><td class="n">2</td><td class="n">1.00</td></tr>
+  <tr><td>full_rack</td><td class="n">14</td><td class="n">3</td><td class="n">3</td><td class="n">3</td><td class="n">1.00</td></tr>
+  <tr><td>hot_path</td><td class="n">14</td><td class="n">4</td><td class="n">4</td><td class="n">4</td><td class="n">1.00</td></tr>
+  <tr class="hit"><td>blocked_hot_pair</td><td class="n">14</td><td class="n">7</td><td class="n">11</td><td class="n">7</td><td class="n">1.00</td></tr>
+</table>
+<p>On <code>blocked_hot_pair</code>, greedy places Batch on Rack A first, because that is cheapest on its own. Web then does not fit there (4 CPU), and neither does Cache (4 memory), so both go to Rack B: 1 + 5 + 5 = 11. The optimum puts Web and Cache on A and Batch on B: 1 + 1 + 5 = 7.</p>
+
+<h2>6. What the results support</h2>
+<div class="keep">
+<h3>Where QAOA did better</h3>
+<ul>
+  <li>QAOA reached the optimal cost on all four instances.</li>
+  <li>On <code>blocked_hot_pair</code> it returned 7 where greedy returned 11, so greedy is 57% above the optimum.</li>
+  <li>The cost and constraints were identical for both, so the gap comes from greedy committing to Batch early and never revising it.</li>
+</ul>
+</div>
+<div class="keep">
+<h3>Where it did not</h3>
+<ul>
+  <li><b>Three of four rows are ties.</b> Greedy already finds the optimum there.</li>
+  <li><b>Exhaustive search also gets 7, and faster.</b> It takes about 0.00002 s against about 0.57 s for QAOA.</li>
+  <li><b>The optimum is not a likely outcome.</b> It has about 2.5% probability in the final state, against about 1.6% for guessing the six placement bits at random. The answer comes from taking the best of thousands of shots.</li>
+</ul>
+</div>
+<p class="claim">Supported claim: QAOA matched the exact optimum on every instance and beat one-pass greedy on the instance built to trap it. The results do not support “quantum beats classical” in general.</p>
+
+</body>
+</html>

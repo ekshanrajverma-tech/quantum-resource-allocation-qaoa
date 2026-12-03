@@ -1,0 +1,6 @@
+solver,cost,ratio,notes
+exhaustive,22,1.0,2 feasible assignments out of 16
+best_insertion_order,22,1.0,24 seating orders
+greedy,54,2.455,one pass, largest first
+local_search,54,2.455,repairs of one or two jobs stay infeasible
+qaoa,22,1.0,"16 qubits, p=2, 1.32s, P(opt)=0.006"

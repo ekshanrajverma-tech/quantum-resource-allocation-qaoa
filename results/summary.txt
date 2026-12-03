@@ -1,0 +1,25 @@
+Quantum-optimized resource allocation: run summary
+
+Approximation ratio = algorithm cost / exhaustive-search cost. 1.0 is optimal.
+
+Returned QAOA cost is the best feasible bitstring among the shots and the most probable states.
+Mode cost is the single most probable bitstring, before that selection.
+
+instance            qubits  optimal   greedy     qaoa     mode  g-ratio  q-ratio   P(opt)
+co_located              12      2.0      2.0      2.0     10.0    1.000    1.000    0.047
+full_rack               14      3.0      3.0      3.0      3.0    1.000    1.000    0.008
+hot_path                14      4.0      4.0      4.0      4.0    1.000    1.000    0.029
+blocked_hot_pair        14      7.0     11.0      7.0      7.0    1.571    1.000    0.025
+
+scale             tasks  qubits    opt   greedy     qaoa    brute_s
+scale_n2_k2           2      11    3.0      3.0      3.0     0.0000
+scale_n3_k2           3      14    4.0      4.0      4.0     0.0000
+scale_n4_k2           4      16    6.0      6.0        —     0.0000
+scale_n5_k2           5      21    8.0      8.0        —     0.0000
+scale_n6_k2           6      23   11.0     11.0        —     0.0001
+scale_n8_k2           8      28   13.0        —        —     0.0003
+scale_n10_k2         10      34   15.0        —        —     0.0014
+scale_n12_k2         12      40   18.0        —        —     0.0066
+scale_n14_k2         14      44   21.0        —        —     0.0274
+scale_n16_k2         16      48   24.0        —        —     0.1244
+scale_n18_k2         18      52   26.0     32.0        —     0.5422
